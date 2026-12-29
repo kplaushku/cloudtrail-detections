@@ -272,7 +272,10 @@ fires(
     "a bucket for every address there is",
     bucket(allow("*", Condition={"IpAddress": {"aws:SourceIp": ["0.0.0.0/1", "128.0.0.0/1"]}})),
 )
-fires(OPENED, "a key", call("kms:PutKeyPolicy", {"keyId": "k", "policy": policy(allow(root_of(STRANGER)))}))
+TO_STRANGER = {"keyId": "k", "policy": policy(allow(root_of(STRANGER)))}
+EVE = user("eve") | {"arn": f"arn:aws:iam::{STRANGER}:user/eve", "accountId": STRANGER}
+fires(OPENED, "a key", call("kms:PutKeyPolicy", TO_STRANGER))
+fires(OPENED, "a key, by the outsider it is opened to", call("kms:PutKeyPolicy", TO_STRANGER, by=EVE))
 fires(
     OPENED,
     "a secret",

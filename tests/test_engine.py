@@ -144,6 +144,13 @@ def test_overlapping_windows_are_two_alerts_with_one_dedup_key():
     assert first.dedup_key == second.dedup_key
 
 
+def test_two_events_in_one_second_are_two_alerts_with_one_dedup_key():
+    events = [Event(name, 0, "iam:CreateUser", {"errorCode": "AccessDenied"}) for name in ("e", "f")]
+    first, second = conclude(events, [DENIED], Config())
+    assert first.id != second.id
+    assert first.dedup_key == second.dedup_key
+
+
 def test_an_exempt_role_is_ignored_in_all_its_sessions():
     role = f"arn:aws:iam::{ACCOUNT}:role/deploy"
     identity = {"arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/deploy/run-7", "sessionContext": {}}

@@ -10,3 +10,9 @@ indent_size = 4
 
 [*.{yml,yaml,json}]
 indent_size = 2
+
+# vendored, keep as is
+[tests/data/stratus/**]
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

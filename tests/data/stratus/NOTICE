@@ -1,0 +1,18 @@
+The 36 JSON files in this folder are the CloudTrail logs that Stratus Red Team publishes for its AWS attack techniques.
+They were copied without changes from docs/detonation-logs/ of https://github.com/DataDog/stratus-red-team at commit
+2b63bed6d0d976b03e5124011ac9d53a9e6ecdf2 (14 December 2026) and are licensed under the Apache License 2.0; see LICENSE
+in this folder. The upstream NOTICE reads:
+
+    Stratus Red Team
+    Copyright 2021-Present Datadog, Inc.
+
+    This product includes software developed at Datadog (<https://www.datadoghq.com/).>
+
+The upstream documentation says the logs come from real detonations in a test environment, were gathered with Grimoire
+(https://github.com/DataDog/grimoire) and anonymized with LogLicker (https://github.com/Permiso-io-tools/LogLicker).
+Account ids, regions, addresses and key ids are therefore not real, and some are not even well formed: one source
+address is 08.1.250.216 and one open network is 208.236.235.254/0.
+
+The files were searched for live secrets before they were copied here. They hold no secret access key, password, private
+key or bearer token. Nine records, in five files, carry an STS session token; each of them expired in 2024 and none has
+the secret key it would need next to it. The certificate in the Roles Anywhere recording is a public certificate.

@@ -3,8 +3,8 @@
 ## Context
 
 The Lambda handler runs once an hour. A rule like "trail stopped within an hour of a sign-in without MFA" needs two
-events that are usually delivered in different hours, so reading only the last hour of files would miss most sequences.
-Files also arrive late.
+events. If they are half an hour apart, every second pair is delivered in two different hours, and a handler that read
+only the last hour of files would miss it. Files also arrive late.
 
 ## Decision
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -76,15 +77,16 @@ class Sequence:
         for subject, role, found in facts:
             if role == "first":
                 firsts[subject].append(found)
+        for known in firsts.values():
+            known.sort()
         for subject, role, then in facts:
             if role == "then":
-                before = {
-                    first
-                    for first in firsts[subject]
-                    if 0 <= then.time - first.time <= self.within and first.event_id != then.event_id
-                }
-                if before:
-                    yield subject, (then.time, then.event_id), before | {then}
+                known = firsts[subject]
+                nearest = bisect_right(known, then.time, key=lambda first: first.time) - 1
+                while nearest >= 0 and known[nearest].event_id == then.event_id:
+                    nearest -= 1
+                if nearest >= 0 and then.time - known[nearest].time <= self.within:
+                    yield subject, (then.time, then.event_id), {known[nearest], then}
 
 
 @dataclass(frozen=True, slots=True)

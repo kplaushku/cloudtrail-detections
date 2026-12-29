@@ -246,6 +246,13 @@ fires(
     "anyone, narrowed to an unknown account",
     trust(allow("*", Condition={"StringEquals": {"aws:PrincipalAccount": STRANGER}})),
 )
+for label, operator in {
+    "anyone in any organization": "Null",
+    "anyone, if they are in no organization": "ForAllValues:StringEquals",
+    "anyone, if they do not say": "StringEqualsIfExists",
+    "anyone but one organization": "StringNotEquals",
+}.items():
+    fires(TRUST, label, trust(allow("*", Condition={operator: {"aws:PrincipalOrgID": "o-1"}})))
 quiet(TRUST, "a service", trust(allow(EC2)))
 quiet(TRUST, "the account itself and a trusted one", trust(allow({"AWS": [ACCOUNT, PARTNER]})))
 quiet(TRUST, "anyone in the organization", trust(allow("*", Condition={"StringEquals": {"aws:PrincipalOrgID": "o-1"}})))
@@ -265,7 +272,10 @@ fires(
     "a bucket for every address there is",
     bucket(allow("*", Condition={"IpAddress": {"aws:SourceIp": ["0.0.0.0/1", "128.0.0.0/1"]}})),
 )
-fires(OPENED, "a key", call("kms:PutKeyPolicy", {"keyId": "k", "policy": policy(allow(root_of(STRANGER)))}))
+TO_STRANGER = {"keyId": "k", "policy": policy(allow(root_of(STRANGER)))}
+EVE = user("eve") | {"arn": f"arn:aws:iam::{STRANGER}:user/eve", "accountId": STRANGER}
+fires(OPENED, "a key", call("kms:PutKeyPolicy", TO_STRANGER))
+fires(OPENED, "a key, by the outsider it is opened to", call("kms:PutKeyPolicy", TO_STRANGER, by=EVE))
 fires(
     OPENED,
     "a secret",

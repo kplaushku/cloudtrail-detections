@@ -112,7 +112,7 @@ def test_publishes_an_alert_in_the_hour_that_completes_it_and_not_in_the_next(aw
     assert [len(run(hour)) for hour in (9, 10, 11, 12)] == [0, 1, 0, 0]
 
 
-def test_reads_every_region_and_account_of_an_organization_and_nothing_else(aws):
+def test_reads_every_region_and_account_of_an_organization_and_nothing_else(aws, monkeypatch):
     organization = "AWSLogs/o-exampleorgid"
     deliver("2024-12-29T10:05", stop(0), region="us-east-1", folder=f"{organization}/{ACCOUNT}")
     deliver("2024-12-29T10:05", snapshot("add", userId=STRANGER), folder=f"{organization}/{STRANGER}")
@@ -120,7 +120,15 @@ def test_reads_every_region_and_account_of_an_organization_and_nothing_else(aws)
         day = f"{organization}/{ACCOUNT}/{folder}/us-east-1/2024/12/29"
         name = f"{ACCOUNT}_CloudTrail_us-east-1_20241229T1005Z_x.json.gz"
         boto3.client("s3").put_object(Bucket=BUCKET, Key=f"{day}/{name}", Body=b"not a log")
+    opened = []
+    session = boto3.Session()
+    session.events.register(
+        "provide-client-params.s3.ListObjectsV2", lambda params, **_: opened.append(params["Prefix"])
+    )
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", session)
     assert len(run(10)) == 2
+    services = {prefix.split("/")[3] for prefix in opened if prefix.count("/") > 3}
+    assert services == {"CloudTrail"}
 
 
 def test_an_unreadable_file_fails_the_run_after_the_rest_was_published(inbox):

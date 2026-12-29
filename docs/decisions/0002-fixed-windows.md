@@ -38,5 +38,6 @@ threshold.
 
 ## Alternatives considered
 
-Windows every W/4 would make the first guarantee hold for three quarters of a window and raise four alerts for each
-burst. Doubling W buys more for less.
+Windows every W/4 would make the first guarantee hold for three quarters of a window and raise up to four alerts for
+each burst. Doubling W covers a whole one with two alerts, at the price of adding up values that are further apart; that
+is a choice to make for each rule, not in the engine.

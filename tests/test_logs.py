@@ -69,6 +69,10 @@ def test_reads_a_time_without_a_zone_as_utc():
     assert Event.parse(GOOD | {"eventTime": "2024-07-31T13:06:24"}).time == Event.parse(GOOD).time == 1722431184
 
 
+def test_converts_a_time_with_an_offset_to_utc():
+    assert Event.parse(GOOD | {"eventTime": "2024-07-31T15:06:24+02:00"}).time == Event.parse(GOOD).time
+
+
 def test_drops_the_api_version_that_lambda_adds_to_event_names():
     named = GOOD | {"eventSource": "lambda.amazonaws.com", "eventName": "AddPermission20150331v2"}
     assert Event.parse(named).action == "lambda:AddPermission"

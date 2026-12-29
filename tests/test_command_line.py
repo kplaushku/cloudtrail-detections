@@ -14,6 +14,7 @@ from cloudtrail_detections.rules import RULES
 from .recordings import RECORDINGS, STRATUS, conclude
 from .test_config import EXAMPLE, RULE_IDS
 
+ROOT = Path(__file__).parent.parent
 STOP = str(STRATUS / "aws.defense-evasion.cloudtrail-stop.json")
 LEAVE = str(STRATUS / "aws.defense-evasion.organizations-leave.json")
 SECRETS = str(STRATUS / "aws.credential-access.secretsmanager-retrieve-secrets.json")
@@ -79,8 +80,19 @@ def test_stops_quietly_when_the_reader_does():
 
 def test_the_coverage_page_is_up_to_date(capsys):
     assert main(["coverage", str(STRATUS), "--config", str(EXAMPLE)]) == 0
-    committed = Path(__file__).parent.parent / "docs" / "coverage.md"
-    assert capsys.readouterr().out == committed.read_text(), "run the command at the top of docs/coverage.md again"
+    committed = (ROOT / "docs" / "coverage.md").read_text()
+    assert capsys.readouterr().out == committed, "run the command at the top of docs/coverage.md again"
+
+
+def test_the_readme_shows_what_the_commands_print(capsys):
+    readme = (ROOT / "README.md").read_text()
+    main(["run", LEAVE, "--config", str(EXAMPLE)])
+    assert json.dumps(json.loads(capsys.readouterr().out), indent=4) in readme
+    main(["rules"])
+    assert capsys.readouterr().out in readme
+    main(["run", str(STRATUS), "--config", str(EXAMPLE)])
+    assert f"{len(capsys.readouterr().out.splitlines())} in all" in readme
+    assert f"{len(RECORDINGS) - len(MISSED)} of {len(RECORDINGS)} recorded attacks raise an alert." in readme
 
 
 def test_coverage_of_a_folder_without_recordings_fails(capsys, tmp_path):

@@ -38,6 +38,7 @@ def root_activity(event: Event, _: Config) -> Iterable[str]:
 
 
 def login_without_mfa(event: Event, _: Config) -> Iterable[str]:
+    """Role sign-ins always log MFAUsed as No, so only users are checked."""
     if event.action != "signin:ConsoleLogin" or event.identity.get("type") not in ("IAMUser", "Root"):
         return ()
     success = dig(event.record, "responseElements", "ConsoleLogin") == "Success"

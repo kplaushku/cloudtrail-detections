@@ -64,7 +64,6 @@ def test_late_events_never_remove_or_rename_an_alert(on_time, late):
         later = after[alert.id]
         assert (later.rule, later.subject, later.anchor) == (alert.rule, alert.subject, alert.anchor)
         assert later.dedup_key == alert.dedup_key
-        assert set(alert.evidence) <= set(later.evidence)
 
 
 def test_random_deliveries_reach_every_kind_of_rule():
@@ -94,6 +93,12 @@ def test_a_sequence_fires_when_the_first_event_is_at_most_an_hour_older(stops, s
     events += [made("ec2:StartInstances", time, instanceId="i-1") for time in starts]
     fired = [alert.anchor[0] for alert in conclude(events, [RESTARTED], Config())]
     assert fired == sorted(start for start in starts if any(start - HOUR <= stop <= start for stop in stops))
+
+
+def test_the_evidence_of_a_sequence_is_the_nearest_earlier_event():
+    events = [made("ec2:StopInstances", time, instanceId="i-1") for time in (10, 30, 20, 50)]
+    (alert,) = conclude([*events, made("ec2:StartInstances", 40, instanceId="i-1")], [RESTARTED], Config())
+    assert [found.time for found in alert.evidence] == [30, 40]
 
 
 def test_a_sequence_needs_the_same_key():
@@ -135,6 +140,13 @@ def test_a_threshold_does_not_add_up_two_actors():
 
 def test_overlapping_windows_are_two_alerts_with_one_dedup_key():
     first, second = conclude(read([WINDOW] * ENOUGH), [DUMPED], Config())
+    assert first.id != second.id
+    assert first.dedup_key == second.dedup_key
+
+
+def test_two_events_in_one_second_are_two_alerts_with_one_dedup_key():
+    events = [Event(name, 0, "iam:CreateUser", {"errorCode": "AccessDenied"}) for name in ("e", "f")]
+    first, second = conclude(events, [DENIED], Config())
     assert first.id != second.id
     assert first.dedup_key == second.dedup_key
 

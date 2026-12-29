@@ -10,8 +10,8 @@ in this folder. The upstream NOTICE reads:
 
 The upstream documentation says the logs come from real detonations in a test environment, were gathered with Grimoire
 (https://github.com/DataDog/grimoire) and anonymized with LogLicker (https://github.com/Permiso-io-tools/LogLicker).
-Account ids, regions, addresses and key ids are therefore not real, and some are not even well formed: one source
-address is 08.1.250.216 and one open network is 208.236.235.254/0.
+Account ids, regions, addresses and key ids were replaced, except that the text of the error messages still names one
+account. Some replacements are not well formed: one source address is 08.1.250.216, one open network 208.236.235.254/0.
 
 The files were searched for live secrets before they were copied here. They hold no secret access key, password, private
 key or bearer token. Nine records, in five files, carry an STS session token; each of them expired in 2024 and none has

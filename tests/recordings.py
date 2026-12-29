@@ -1,8 +1,12 @@
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 from hypothesis import strategies as st
 
+from cloudtrail_detections.config import Config
+from cloudtrail_detections.engine import Alert, Rule, evaluate
 from cloudtrail_detections.events import Event
 
 STRATUS = Path(__file__).parent / "data" / "stratus"
@@ -15,6 +19,10 @@ ACTORS = [f"arn:aws:iam::{ACCOUNT}:user/{name}" for name in ("alice", "mallory")
 def stamp(seconds: int) -> str:
     """A time on 29 December 2024, given in seconds after midnight."""
     return f"2024-12-29T{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}Z"
+
+
+def conclude(events: Iterable[Event], rules: Iterable[Rule], config: Config) -> list[Alert]:
+    return evaluate(events, rules, config, report=pytest.fail)
 
 
 class Delivery(list):

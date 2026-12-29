@@ -1,0 +1,12 @@
+# Copy to detections.toml and pass it with --config.
+
+# your accounts; for an organization, its management account
+trusted_accounts = ["111122223333"]
+
+# egress addresses of your EC2 instances; empty disables instance-credentials-outside
+instance_networks = ["203.0.113.0/24"]
+
+# IAM users and roles ignored by a rule
+[exempt]
+admin-rights-granted = ["arn:aws:iam::111122223333:role/break-glass"]
+secrets-read-in-bulk = ["arn:aws:iam::111122223333:role/deploy"]

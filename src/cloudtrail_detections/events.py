@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+
+type Report = Callable[[str], None]
 
 # Lambda event names carry an API version: AddPermission20150331v2
 _API_VERSION = re.compile(r"20\d{6}(v\d+)?$")
@@ -31,10 +34,11 @@ class Event:
             raise RecordError("has no eventID")
         try:
             time = datetime.fromisoformat(stamp)
-        except ValueError:
+            time = time.astimezone(UTC) if time.tzinfo else time.replace(tzinfo=UTC)
+        except (ValueError, OverflowError):
             raise RecordError(f"has no readable eventTime: {stamp!r}") from None
-        if time.tzinfo is None:
-            time = time.replace(tzinfo=UTC)
+        if not 2013 <= time.year < 9999:
+            raise RecordError(f"has an impossible eventTime: {stamp!r}")
         service = text(record.get("eventSource")).split(".")[0]
         name = text(record.get("eventName"))
         if service == "lambda":

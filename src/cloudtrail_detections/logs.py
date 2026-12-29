@@ -1,12 +1,10 @@
 import gzip
 import json
 import zlib
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from .events import Event, RecordError
-
-type Report = Callable[[str], None]
+from .events import Event, RecordError, Report
 
 
 def events_in(data: bytes, name: str, report: Report) -> Iterator[Event]:

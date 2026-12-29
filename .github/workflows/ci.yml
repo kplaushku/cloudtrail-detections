@@ -41,6 +41,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
       - run: uv run pytest
+      - name: Run without the development dependencies
+        run: uv run --isolated --no-dev python -m cloudtrail_detections run tests/data/stratus > /dev/null
 
   ci:
     if: always()

@@ -31,11 +31,22 @@ def test_reports_a_file_that_is_not_a_log(data):
     assert problems[0].startswith("file: skipped")
 
 
-def test_reports_a_bad_record_and_reads_the_next():
-    records = [7, GOOD | {"eventID": None}, GOOD | {"eventTime": "yesterday"}, GOOD | {"eventVersion": "2.0"}, GOOD]
-    events, problems = parse(json.dumps(records).encode())
+@pytest.mark.parametrize(
+    "bad",
+    [
+        7,
+        GOOD | {"eventID": None},
+        GOOD | {"eventVersion": "2.0"},
+        GOOD | {"eventTime": "yesterday"},
+        GOOD | {"eventTime": "0001-01-01T00:00:00Z"},
+        GOOD | {"eventTime": "9999-12-31T23:59:59-23:59"},
+    ],
+)
+def test_reports_a_bad_record_and_reads_the_next(bad):
+    events, problems = parse(json.dumps([bad, GOOD]).encode())
     assert events == ["a"]
-    assert [problem.split(",")[0] for problem in problems] == [f"file: record {n} skipped" for n in (1, 2, 3, 4)]
+    assert len(problems) == 1
+    assert problems[0].startswith("file: record 1 skipped, it ")
 
 
 def test_ignores_the_digest_files_that_sit_next_to_the_logs():

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
 from .config import Config
-from .events import Event
+from .events import Event, Report
 
 type Finder = Callable[[Event, Config], Iterable[str]]
 type Subject = tuple[str, str]
@@ -123,6 +123,10 @@ class Rule:
     false_positives: str
     first_step: str
     detect: Match | Sequence | Threshold
+    needs: str = ""
+
+    def is_off(self, config: Config) -> bool:
+        return bool(self.needs) and not getattr(config, self.needs)
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,11 +163,15 @@ class Alert:
         }
 
 
-def evaluate(events: Iterable[Event], rules: Iterable[Rule], config: Config) -> list[Alert]:
-    facts: dict[Rule, set[Fact]] = {rule: set() for rule in rules}
+def evaluate(events: Iterable[Event], rules: Iterable[Rule], config: Config, report: Report) -> list[Alert]:
+    facts: dict[Rule, set[Fact]] = {rule: set() for rule in rules if not rule.is_off(config)}
     for event in events:
         for rule, known in facts.items():
-            contributed = rule.detect.facts(event, config)
+            try:
+                contributed = rule.detect.facts(event, config)
+            except Exception as error:  # a malformed record must not stop the other rules
+                report(f"rule {rule.id} skipped event {event.id}: {error!r}")
+                continue
             if contributed and event.principal not in config.exempt.get(rule.id, ()):
                 known.update(contributed)
     # conflicting copies of an event are all kept

@@ -5,10 +5,10 @@ from hypothesis import find, given
 from hypothesis import strategies as st
 
 from cloudtrail_detections.config import Config
-from cloudtrail_detections.engine import EVENTS_SHOWN, Alert, Match, Rule, Sequence, Threshold, evaluate
+from cloudtrail_detections.engine import EVENTS_SHOWN, Alert, Match, Rule, Sequence, Threshold
 from cloudtrail_detections.events import Event, listed
 
-from .recordings import ACCOUNT, ACTORS, Delivery, deliveries
+from .recordings import ACCOUNT, ACTORS, Delivery, conclude, deliveries
 
 HOUR = 3600
 WINDOW = 600
@@ -39,7 +39,7 @@ RULES = [DENIED, RESTARTED, DUMPED]
 
 
 def alerts(records: Delivery) -> list[Alert]:
-    return evaluate(map(Event.parse, records), RULES, Config())
+    return conclude(map(Event.parse, records), RULES, Config())
 
 
 @given(deliveries(), st.randoms(use_true_random=False))
@@ -90,49 +90,49 @@ around_half_hours = st.builds(lambda half_hours, off: half_hours * 1800 + off, s
 def test_a_sequence_fires_when_the_first_event_is_at_most_an_hour_older(stops, starts):
     events = [made("ec2:StopInstances", time, instanceId="i-1") for time in stops]
     events += [made("ec2:StartInstances", time, instanceId="i-1") for time in starts]
-    fired = [alert.anchor[0] for alert in evaluate(events, [RESTARTED], Config())]
+    fired = [alert.anchor[0] for alert in conclude(events, [RESTARTED], Config())]
     assert fired == sorted(start for start in starts if any(start - HOUR <= stop <= start for stop in stops))
 
 
 def test_a_sequence_needs_the_same_key():
     events = [made("ec2:StopInstances", 0, instanceId="i-1"), made("ec2:StartInstances", 1, instanceId="i-2")]
-    assert evaluate(events, [RESTARTED], Config()) == []
+    assert conclude(events, [RESTARTED], Config()) == []
 
 
 def test_one_event_is_not_a_sequence_by_itself():
     anything = rule("anything", Sequence(called("ec2:StopInstances"), called("ec2:StopInstances"), instances, HOUR))
-    assert evaluate([made("ec2:StopInstances", 0, instanceId="i-1")], [anything], Config()) == []
+    assert conclude([made("ec2:StopInstances", 0, instanceId="i-1")], [anything], Config()) == []
 
 
 @given(st.integers(0, 5000), st.lists(st.integers(0, WINDOW // 2), min_size=ENOUGH, max_size=ENOUGH))
 def test_a_burst_no_longer_than_half_a_window_always_fires(start, offsets):
-    assert evaluate(read([start + offset for offset in offsets]), [DUMPED], Config())
+    assert conclude(read([start + offset for offset in offsets]), [DUMPED], Config())
 
 
 @given(st.integers(0, 5000), st.lists(st.integers(0, WINDOW), min_size=2 * ENOUGH - 1, max_size=2 * ENOUGH - 1))
 def test_twice_the_threshold_less_one_always_fires_within_a_whole_window(start, offsets):
-    assert evaluate(read([start + offset for offset in offsets]), [DUMPED], Config())
+    assert conclude(read([start + offset for offset in offsets]), [DUMPED], Config())
 
 
 @given(st.lists(st.integers(0, 5 * WINDOW), max_size=60))
 def test_a_threshold_never_fires_without_enough_values_within_one_window(times):
     crowded = any(sum(time <= other < time + WINDOW for other in times) >= ENOUGH for time in times)
-    assert crowded or not evaluate(read(times), [DUMPED], Config())
+    assert crowded or not conclude(read(times), [DUMPED], Config())
 
 
 def test_a_threshold_counts_values_and_not_events():
-    assert evaluate(read([0] * 100, range(0, 700, 7)), [DUMPED], Config())
-    assert evaluate(read([0] * 100, [n % (ENOUGH - 1) for n in range(100)]), [DUMPED], Config()) == []
+    assert conclude(read([0] * 100, range(0, 700, 7)), [DUMPED], Config())
+    assert conclude(read([0] * 100, [n % (ENOUGH - 1) for n in range(100)]), [DUMPED], Config()) == []
 
 
 def test_a_threshold_does_not_add_up_two_actors():
     half = ENOUGH // 2
     events = [made("ssm:GetParameter", 0, ACTORS[n < half], secretId=str(n)) for n in range(ENOUGH)]
-    assert evaluate(events, [DUMPED], Config()) == []
+    assert conclude(events, [DUMPED], Config()) == []
 
 
 def test_overlapping_windows_are_two_alerts_with_one_dedup_key():
-    first, second = evaluate(read([WINDOW] * ENOUGH), [DUMPED], Config())
+    first, second = conclude(read([WINDOW] * ENOUGH), [DUMPED], Config())
     assert first.id != second.id
     assert first.dedup_key == second.dedup_key
 
@@ -142,13 +142,13 @@ def test_an_exempt_role_is_ignored_in_all_its_sessions():
     identity = {"arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/deploy/run-7", "sessionContext": {}}
     identity["sessionContext"]["sessionIssuer"] = {"arn": role}
     denied = Event("e", 0, "iam:CreateUser", {"userIdentity": identity, "errorCode": "AccessDenied"})
-    assert evaluate([denied], [DENIED], Config())
-    assert evaluate([denied], [DENIED], Config(exempt={"denied": frozenset({role})})) == []
-    assert evaluate([denied], [DENIED], Config(exempt={"dumped": frozenset({role})}))
+    assert conclude([denied], [DENIED], Config())
+    assert conclude([denied], [DENIED], Config(exempt={"denied": frozenset({role})})) == []
+    assert conclude([denied], [DENIED], Config(exempt={"dumped": frozenset({role})}))
 
 
 def test_an_alert_counts_all_its_events_and_shows_the_first_ones():
-    alert = evaluate(read(list(range(25))), [DUMPED], Config())[0].as_dict()
+    alert = conclude(read(list(range(25))), [DUMPED], Config())[0].as_dict()
     assert alert["event_count"] == 25
     assert [shown["time"][-3:-1] for shown in alert["events"]] == [f"{n:02}" for n in range(EVENTS_SHOWN)]
 
@@ -156,6 +156,6 @@ def test_an_alert_counts_all_its_events_and_shows_the_first_ones():
 def test_copies_of_an_event_that_disagree_support_the_same_alert():
     real = Event("e", 0, "iam:CreateUser", {"errorCode": "AccessDenied", "sourceIPAddress": "198.51.100.7"})
     forged = Event("e", 0, "iam:CreateUser", {"errorCode": "AccessDenied", "sourceIPAddress": "192.0.2.1"})
-    (alone,), (both,) = evaluate([real], [DENIED], Config()), evaluate([forged, real], [DENIED], Config())
+    (alone,), (both,) = conclude([real], [DENIED], Config()), conclude([forged, real], [DENIED], Config())
     assert alone.id == both.id
     assert {found.source_ip for found in both.evidence} == {"198.51.100.7", "192.0.2.1"}

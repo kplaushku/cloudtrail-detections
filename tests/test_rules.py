@@ -18,7 +18,7 @@ from cloudtrail_detections.policies import controls_iam, outsiders
 from cloudtrail_detections.rules import RULES
 
 from .examples import CONFIG, EXAMPLES, ROOT, Example, call, events, ingress
-from .recordings import RECORDINGS, conclude
+from .recordings import RECORDINGS, STRATUS, conclude
 
 BY_ID = {rule.id: rule for rule in RULES}
 
@@ -133,3 +133,8 @@ def test_a_policy_of_any_shape_can_be_read(statements):
     for document in ({"Statement": statements}, json.dumps({"Statement": statements}), statements):
         assert all(isinstance(name, str) for name in outsiders(document, frozenset()))
         assert controls_iam(document) in (True, False)
+
+
+def test_recordings_hold_no_session_tokens():
+    logs = "".join(path.read_text() for path in STRATUS.glob("*.json"))
+    assert set(re.findall(r'"sessionToken": "([^"]*)"', logs)) == {"REDACTED"}

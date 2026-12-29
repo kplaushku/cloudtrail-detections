@@ -7,6 +7,10 @@ from typing import Any
 from .events import listed, text
 
 _ACCOUNT = re.compile(r"(?:arn:[^:]*:[^:]*:[^:]*:)?(\d{12})(?::.*)?")
+_PRIVATE_V6 = ip_network("fc00::/7")
+
+# Null, ForAllValues and ...IfExists also match when the key is missing
+_STRICT = re.compile(r"(ForAnyValue:)?(StringEquals(IgnoreCase)?|StringLike|ArnEquals|ArnLike|IpAddress)")
 
 # https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html
 _NARROWING = {
@@ -75,7 +79,9 @@ def is_internet(cidr: str) -> bool:
         network = ip_network(cidr, strict=False)
     except ValueError:
         return False
-    return network.prefixlen < (8 if network.version == 4 else 32) and not network.is_private
+    if network.version == 4:
+        return network.prefixlen < 8
+    return network.prefixlen < 32 and not network.subnet_of(_PRIVATE_V6)
 
 
 def _narrowed(statement: dict[str, Any], trusted: Container[str]) -> bool:
@@ -83,9 +89,7 @@ def _narrowed(statement: dict[str, Any], trusted: Container[str]) -> bool:
     if not isinstance(conditions, dict):
         return False
     for operator, tests in conditions.items():
-        if "Not" in operator or operator.endswith("IfExists") or not isinstance(tests, dict):
-            continue
-        for key, values in tests.items():
+        for key, values in tests.items() if _STRICT.fullmatch(operator) and isinstance(tests, dict) else ():
             names = [text(value) for value in listed(values)]
             if key.lower() in _NARROWING and names and all(_known(name, trusted) for name in names):
                 return True

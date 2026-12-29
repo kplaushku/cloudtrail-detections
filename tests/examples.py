@@ -246,6 +246,13 @@ fires(
     "anyone, narrowed to an unknown account",
     trust(allow("*", Condition={"StringEquals": {"aws:PrincipalAccount": STRANGER}})),
 )
+for label, operator in {
+    "anyone in any organization": "Null",
+    "anyone, if they are in no organization": "ForAllValues:StringEquals",
+    "anyone, if they do not say": "StringEqualsIfExists",
+    "anyone but one organization": "StringNotEquals",
+}.items():
+    fires(TRUST, label, trust(allow("*", Condition={operator: {"aws:PrincipalOrgID": "o-1"}})))
 quiet(TRUST, "a service", trust(allow(EC2)))
 quiet(TRUST, "the account itself and a trusted one", trust(allow({"AWS": [ACCOUNT, PARTNER]})))
 quiet(TRUST, "anyone in the organization", trust(allow("*", Condition={"StringEquals": {"aws:PrincipalOrgID": "o-1"}})))

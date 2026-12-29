@@ -57,6 +57,7 @@ def test_a_missing_file_is_explained(tmp_path):
     [
         ("0.0.0.0/0", True),
         ("208.236.235.254/0", True),
+        ("0.0.0.0/1", True),
         ("128.0.0.0/1", True),
         ("10.0.0.0/8", False),
         ("18.0.0.0/8", False),

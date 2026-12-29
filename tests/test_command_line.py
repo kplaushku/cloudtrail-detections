@@ -92,7 +92,7 @@ def test_the_readme_shows_what_the_commands_print(capsys):
     assert capsys.readouterr().out in readme
     main(["run", str(STRATUS), "--config", str(EXAMPLE)])
     assert f"{len(capsys.readouterr().out.splitlines())} in all" in readme
-    assert f"**{len(RECORDINGS) - len(MISSED)} of {len(RECORDINGS)} recorded attacks raise an alert.**" in readme
+    assert f"{len(RECORDINGS) - len(MISSED)} of {len(RECORDINGS)} recorded attacks raise an alert." in readme
 
 
 def test_coverage_of_a_folder_without_recordings_fails(capsys, tmp_path):

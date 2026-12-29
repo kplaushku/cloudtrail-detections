@@ -7,7 +7,9 @@ from hypothesis import strategies as st
 from cloudtrail_detections.config import Config
 from cloudtrail_detections.engine import EVENTS_SHOWN, Alert, Match, Rule, Sequence, Threshold
 from cloudtrail_detections.events import Event, listed
+from cloudtrail_detections.rules import RULES
 
+from .examples import CONFIG
 from .recordings import ACCOUNT, ACTORS, Delivery, conclude, deliveries
 
 HOUR = 3600
@@ -35,11 +37,10 @@ def rule(name: str, detect: Match | Sequence | Threshold) -> Rule:
 DENIED = rule("denied", Match(lambda event, _: [event.error] if event.error else ()))
 RESTARTED = rule("restarted", Sequence(called("ec2:StopInstances"), called("ec2:StartInstances"), instances, HOUR))
 DUMPED = rule("dumped", Threshold(targets, ENOUGH, WINDOW))
-RULES = [DENIED, RESTARTED, DUMPED]
 
 
 def alerts(records: Delivery) -> list[Alert]:
-    return conclude(map(Event.parse, records), RULES, Config())
+    return conclude(map(Event.parse, records), RULES, CONFIG)
 
 
 @given(deliveries(), st.randoms(use_true_random=False))
@@ -67,7 +68,8 @@ def test_late_events_never_remove_or_rename_an_alert(on_time, late):
 
 
 def test_random_deliveries_reach_every_kind_of_rule():
-    find(deliveries(), lambda records: {alert.rule for alert in alerts(records)} == set(RULES))
+    kinds = {Match, Sequence, Threshold}
+    find(deliveries(), lambda records: {type(alert.rule.detect) for alert in alerts(records)} == kinds)
 
 
 ids = count()
